@@ -1,0 +1,103 @@
+instrument:
+  symbol: XAUUSD
+  oanda_symbol: XAU_USD
+  point_size: 0.001          # Dukascopy bi5 price scale for XAUUSD
+  pip_value: 0.01            # 1 pip = $0.01 per unit
+  lot_size: 100              # 1 lot = 100 troy oz on OANDA
+  min_spread_filter: 0.10    # reject ticks with spread < $0.10 (data error)
+  max_spread_filter: 5.00    # reject ticks with spread > $5.00 (data error)
+  price_sanity_min: 500.0    # gold below $500 = data error
+  price_sanity_max: 5000.0   # gold above $5000 = data error
+
+data:
+  tick_data_dir: data/raw/ticks
+  macro_data_dir: data/raw/macro
+  cot_data_dir: data/raw/cot
+  processed_dir: data/processed
+  features_dir: data/features
+  db_path: data/gold_trading.duckdb
+
+  dukascopy:
+    base_url: "https://datafeed.dukascopy.com/datafeed"
+    max_workers: 6            # parallel download threads
+    retry_attempts: 5
+    retry_delay_base: 2.0     # exponential backoff base (seconds)
+    request_timeout: 30
+    session_delay_min: 0.3    # min delay between requests (seconds)
+    session_delay_max: 0.8
+
+  fred:
+    series:
+      real_yield_10y: DFII10         # 10-Year TIPS — PRIMARY gold driver
+      nominal_yield_10y: DGS10
+      nominal_yield_2y: DGS2
+      breakeven_inflation_10y: T10YIE
+      usd_index_broad: DTWEXBGS
+      high_yield_spread: BAMLH0A0HYM2
+      gold_lbma_am: GOLDAMGBD228NLBM # LBMA gold fix (validation)
+      fed_funds_rate: FEDFUNDS
+      us_cpi_yoy: CPIAUCSL
+      m2_money_supply: M2SL
+
+  cot:
+    # COMEX gold futures — CFTC contract code
+    gold_contract_code: "088691"
+    report_type: "disaggregated"   # or "legacy"
+    base_url: "https://www.cftc.gov/files/dea/history"
+
+  etf:
+    # GLD (SPDR Gold Trust) — largest gold ETF by AUM
+    gld_holdings_url: "https://www.spdrgoldshares.com/media/GLD/file/GLD_Holdings.csv"
+    # Backup: IAU (iShares Gold Trust)
+    iau_holdings_url: "https://www.ishares.com/us/products/239726/ishares-gold-trust-fund"
+
+sessions:
+  # All times in UTC
+  asian_open:  "23:00"   # Sunday UTC (Tokyo pre-session)
+  london_open: "07:00"
+  london_close: "16:00"
+  comex_open:  "13:20"   # Primary gold volume window
+  comex_close: "18:30"
+  ny_close:    "22:00"
+  prime_window_start: "12:30"  # 90 min COMEX window — highest accuracy zone
+  prime_window_end:   "15:30"
+
+features:
+  ofi_windows: [1, 5, 15, 30, 60, 120]     # seconds
+  vwap_deviations: [1, 2, 3]               # std deviation thresholds
+  spread_percentile_window: 200             # ticks for spread ranking
+  volatility_windows: [30, 120, 300, 900]  # seconds for realized vol
+  macro_regime_lookback_days: 20           # rolling window for regime scoring
+
+ml:
+  train_start: "2010-01-01"
+  train_end:   "2021-12-31"
+  validate_start: "2022-01-01"
+  validate_end:   "2023-12-31"
+  test_start:  "2024-01-01"
+  test_end:    "2025-12-31"
+
+  # Triple barrier labeling
+  tp_atr_multiple: 1.5      # take profit = 1.5 * ATR
+  sl_atr_multiple: 1.0      # stop loss = 1.0 * ATR
+  max_holding_seconds: 3600 # 1 hour max trade duration
+
+  # Model params
+  min_signal_confidence: 0.62   # only trade above this threshold
+  walk_forward_window_months: 12
+  purge_gap_days: 5            # embargo days between train/test to prevent leakage
+
+risk:
+  max_risk_per_trade: 0.01    # 1% account risk per trade
+  max_daily_drawdown: 0.02    # 2% — hard stop, halt trading for the day
+  max_open_positions: 3
+  kelly_fraction: 0.25        # quarter-Kelly for safety
+  max_leverage: 10
+  position_size_min_lots: 0.01
+  position_size_max_lots: 5.0
+
+execution:
+  order_type: "LIMIT"         # always limit orders — never market
+  slippage_estimate_pips: 0.5
+  max_spread_to_trade: 1.50   # don't trade if spread > $1.50
+  oanda_environment: "practice"  # "practice" or "live"

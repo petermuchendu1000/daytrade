@@ -1,0 +1,59 @@
+# Secrets — NEVER commit
+config/.env
+config/.env.*
+*.env
+!.env.example
+
+# Local data — too large for git, regeneratable
+data/
+logs/
+*.log
+*.parquet
+*.parquet.tmp
+
+# Trained models — regeneratable, often large
+models/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtualenvs
+.venv/
+venv/
+env/
+ENV/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Claude Code session state
+.claude/
+
+# Build artifacts
+dist/
+build/
+*.egg
+
+# Temp files
+*.tmp
+*.bak
